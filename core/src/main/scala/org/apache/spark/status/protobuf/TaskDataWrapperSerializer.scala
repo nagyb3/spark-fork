@@ -98,6 +98,12 @@ private[protobuf] class TaskDataWrapperSerializer extends ProtobufSerDe[TaskData
     input.remoteReqsDurationByExecutor.foreach { case (executorId, duration) =>
       builder.putRemoteReqsDurationByExecutor(executorId, duration)
     }
+    input.firstBlockReadTimeSource.foreach { case (taskId, time) =>
+      builder.putFirstBlockReadTimeSource(taskId, time)
+    }
+    input.lastBlockReadTimeSource.foreach { case (taskId, time) =>
+      builder.putLastBlockReadTimeSource(taskId, time)
+    }
     builder.build().toByteArray
   }
 
@@ -174,6 +180,14 @@ private[protobuf] class TaskDataWrapperSerializer extends ProtobufSerDe[TaskData
       remoteReqsDurationByExecutor =
         (Map.empty[String, Long] ++ binary.getRemoteReqsDurationByExecutorMap.asScala.map {
           case (k, v) => (k, v.longValue())
+        }),
+      firstBlockReadTimeSource =
+        (Map.empty[Long, Long] ++ binary.getFirstBlockReadTimeSourceMap.asScala.map {
+          case (k, v) => (k.longValue(), v.longValue())
+        }),
+      lastBlockReadTimeSource =
+        (Map.empty[Long, Long] ++ binary.getLastBlockReadTimeSourceMap.asScala.map {
+          case (k, v) => (k.longValue(), v.longValue())
         }),
       shuffleBytesWritten = binary.getShuffleBytesWritten,
       shuffleWriteTime = binary.getShuffleWriteTime,

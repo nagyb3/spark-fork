@@ -381,7 +381,9 @@ class ShuffleSourceMetrics private[spark](
     val shuffleSourceBytes: Long,
     val blocksFetchedSource: Long,
     val recordsReadSource: Long,
-    val fetchWaitTimeSource: Long)
+    val fetchWaitTimeSource: Long,
+    val firstBlockReadTime: Option[Long] = None,
+    val lastBlockReadTime: Option[Long] = None)
 
 class RecordProcessTimePercentiles private[spark](
     val p50: Long,
@@ -424,14 +426,22 @@ class ShuffleReadMetrics private[spark](
     val recordProcessTimeHistogram: Map[Long, Long],
     @JsonDeserialize(contentAs = classOf[JLong])
     val remoteReqsDurationByExecutor: Map[String, Long],
+    @JsonDeserialize(contentAs = classOf[JLong])
+    @JsonIgnore
+    @transient
+    val firstBlockReadTimeSource: Map[Long, Long] = Map.empty,
+    @JsonDeserialize(contentAs = classOf[JLong])
+    @JsonIgnore
+    @transient
+    val lastBlockReadTimeSource: Map[Long, Long] = Map.empty,
     sourceMetrics0: Map[Long, ShuffleSourceMetrics] = null,
     recordProcessTimeSummary0: (Long, Seq[Long]) = null) {
 
   @JsonProperty("sourceMetrics")
   val sourceMetrics: Map[Long, ShuffleSourceMetrics] =
     if (sourceMetrics0 != null) sourceMetrics0
-    else ShuffleReadMetrics.buildSourceMetrics(
-      shuffleSourceBytes, blocksFetchedSource, recordsReadSource, fetchWaitTimeSource)
+    else ShuffleReadMetrics.buildSourceMetrics(shuffleSourceBytes, blocksFetchedSource,
+      recordsReadSource, fetchWaitTimeSource, firstBlockReadTimeSource, lastBlockReadTimeSource)
 
   /**
    * The number of samples and the percentiles: precomputed for the tasks in the status store,
@@ -457,14 +467,18 @@ object ShuffleReadMetrics {
       shuffleSourceBytes: Map[Long, Long],
       blocksFetchedSource: Map[Long, Long],
       recordsReadSource: Map[Long, Long],
-      fetchWaitTimeSource: Map[Long, Long]): Map[Long, ShuffleSourceMetrics] = {
+      fetchWaitTimeSource: Map[Long, Long],
+      firstBlockReadTimeSource: Map[Long, Long],
+      lastBlockReadTimeSource: Map[Long, Long]): Map[Long, ShuffleSourceMetrics] = {
     (shuffleSourceBytes.keySet ++ blocksFetchedSource.keySet ++ recordsReadSource.keySet ++
-      fetchWaitTimeSource.keySet).map { sourceTaskId =>
+      fetchWaitTimeSource.keySet ++ firstBlockReadTimeSource.keySet).map { sourceTaskId =>
       sourceTaskId -> new ShuffleSourceMetrics(
         shuffleSourceBytes.getOrElse(sourceTaskId, 0L),
         blocksFetchedSource.getOrElse(sourceTaskId, 0L),
         recordsReadSource.getOrElse(sourceTaskId, 0L),
-        fetchWaitTimeSource.getOrElse(sourceTaskId, 0L))
+        fetchWaitTimeSource.getOrElse(sourceTaskId, 0L),
+        firstBlockReadTimeSource.get(sourceTaskId),
+        lastBlockReadTimeSource.get(sourceTaskId))
     }.toMap
   }
 }

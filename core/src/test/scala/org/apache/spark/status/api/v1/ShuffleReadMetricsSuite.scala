@@ -29,7 +29,10 @@ class ShuffleReadMetricsSuite extends SparkFunSuite {
 
   private def taskShuffleReadMetrics(
       recordsProcessTime: Long,
-      recordProcessTimeHistogram: Map[Long, Long]): ShuffleReadMetrics = {
+      recordProcessTimeHistogram: Map[Long, Long],
+      blocksFetchedSource: Map[Long, Long] = Map.empty,
+      firstBlockReadTimeSource: Map[Long, Long] = Map.empty,
+      lastBlockReadTimeSource: Map[Long, Long] = Map.empty): ShuffleReadMetrics = {
     // The status store keeps the summary of a task's histogram, computed once.
     val (samples, percentiles) = RecordProcessTimeHistogram.summarize(recordProcessTimeHistogram)
     new TaskDataWrapper(
@@ -38,8 +41,9 @@ class ShuffleReadMetricsSuite extends SparkFunSuite {
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      0, recordsProcessTime, Map.empty[Long, Long], Map.empty[Long, Long], Map.empty[Long, Long],
-      Map.empty[Long, Long], samples, percentiles, Map.empty[String, Long], 0, 0, 0,
+      0, recordsProcessTime, Map.empty[Long, Long], blocksFetchedSource, Map.empty[Long, Long],
+      Map.empty[Long, Long], samples, percentiles, Map.empty[String, Long],
+      firstBlockReadTimeSource, lastBlockReadTimeSource, 0, 0, 0,
       0, 0
     ).toApi.taskMetrics.get.shuffleReadMetrics
   }
@@ -65,5 +69,20 @@ class ShuffleReadMetricsSuite extends SparkFunSuite {
     val json = mapper.valueToTree[JsonNode](taskShuffleReadMetrics(0L, Map.empty))
     assert(!json.has("recordProcessTimeNanosPercentiles"))
     assert(json.get("recordProcessTimeSamples").asLong === 0L)
+  }
+
+  test("source metrics report when the task first and last read a block from each source") {
+    val json = mapper.valueToTree[JsonNode](taskShuffleReadMetrics(0L, Map.empty,
+      blocksFetchedSource = Map(7L -> 2L, 8L -> 1L),
+      firstBlockReadTimeSource = Map(7L -> 1000L),
+      lastBlockReadTimeSource = Map(7L -> 2500L)))
+
+    val source7 = json.get("sourceMetrics").get("7")
+    assert(source7.get("firstBlockReadTime").asLong === 1000L)
+    assert(source7.get("lastBlockReadTime").asLong === 2500L)
+    val source8 = json.get("sourceMetrics").get("8")
+    assert(!source8.has("firstBlockReadTime"))
+    assert(!source8.has("lastBlockReadTime"))
+    assert(!json.has("firstBlockReadTimeSource"))
   }
 }

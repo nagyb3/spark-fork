@@ -187,6 +187,8 @@ class KVStoreProtobufSerializerSuite extends SparkFunSuite {
         recordProcessTimeSamples = 15L,
         recordProcessTimeNanosPercentiles = Seq(1000L, 2000L, 3000L),
         remoteReqsDurationByExecutor = Map("exec-1" -> 12L),
+        firstBlockReadTimeSource = Map(137L -> 1000L),
+        lastBlockReadTimeSource = Map(137L -> 2000L),
         shuffleBytesWritten = 38L,
         shuffleWriteTime = 39L,
         shuffleRecordsWritten = 40L,
@@ -249,6 +251,8 @@ class KVStoreProtobufSerializerSuite extends SparkFunSuite {
       assert(result.recordProcessTimeNanosPercentiles == input.recordProcessTimeNanosPercentiles)
       assert(result.shuffleRecordsProcessTime == input.shuffleRecordsProcessTime)
       assert(result.remoteReqsDurationByExecutor == input.remoteReqsDurationByExecutor)
+      assert(result.firstBlockReadTimeSource == input.firstBlockReadTimeSource)
+      assert(result.lastBlockReadTimeSource == input.lastBlockReadTimeSource)
       assert(result.shuffleBytesWritten == input.shuffleBytesWritten)
       assert(result.shuffleWriteTime == input.shuffleWriteTime)
       assert(result.shuffleRecordsWritten == input.shuffleRecordsWritten)

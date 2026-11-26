@@ -54,7 +54,11 @@ class ShuffleReadMetrics private[spark] () extends Serializable {
   private[executor] val _blocksFetchedSource = new CollectionAccumulator[(Long, Long)]
   private[executor] val _recordsReadSource = new CollectionAccumulator[(Long, Long)]
   private[executor] val _fetchWaitTimeSource = new CollectionAccumulator[(Long, Long)]
-  private[executor] val _recordProcessTimeHistogram = new RecordProcessTimeHistogramAccumulator
+  private[executor] val _recordProcessTimeHistogram = new LongMapAccumulator(_ + _)
+  private[executor] val _firstBlockReadTimeSource =
+    new LongMapAccumulator((a, b) => math.min(a, b))
+  private[executor] val _lastBlockReadTimeSource =
+    new LongMapAccumulator((a, b) => math.max(a, b))
   private[executor] val _remoteReqsDurationByExecutor =
     new CollectionAccumulator[(String, Long)]
 
@@ -191,6 +195,9 @@ class ShuffleReadMetrics private[spark] () extends Serializable {
 
   def recordProcessTimeHistogram: Map[Long, Long] = _recordProcessTimeHistogram.value
 
+  def firstBlockReadTimeSource: Map[Long, Long] = _firstBlockReadTimeSource.value
+  def lastBlockReadTimeSource: Map[Long, Long] = _lastBlockReadTimeSource.value
+
   /**
    * Map of executor IDs to the total time taken for remote requests to that executor.
    */
@@ -298,6 +305,8 @@ class ShuffleReadMetrics private[spark] () extends Serializable {
     _recordsReadSource.reset()
     _fetchWaitTimeSource.reset()
     _recordProcessTimeHistogram.reset()
+    _firstBlockReadTimeSource.reset()
+    _lastBlockReadTimeSource.reset()
     _remoteReqsDurationByExecutor.reset()
     metrics.foreach { metric =>
       _remoteBlocksFetched.add(metric.remoteBlocksFetched)
@@ -330,9 +339,9 @@ class ShuffleReadMetrics private[spark] () extends Serializable {
       metric.fetchWaitTimeSource.foreach { case (taskId, waitTime) =>
         _fetchWaitTimeSource.add((taskId, waitTime))
       }
-      metric.recordProcessTimeHistogram.foreach { case (bucket, count) =>
-        _recordProcessTimeHistogram.add((bucket, count))
-      }
+      metric.recordProcessTimeHistogram.foreach(_recordProcessTimeHistogram.add)
+      metric.firstBlockReadTimeSource.foreach(_firstBlockReadTimeSource.add)
+      metric.lastBlockReadTimeSource.foreach(_lastBlockReadTimeSource.add)
       metric.remoteReqsDurationByExecutor.foreach { case (executorId, duration) =>
         _remoteReqsDurationByExecutor.add((executorId, duration))
       }
@@ -352,17 +361,16 @@ class ShuffleReadMetrics private[spark] () extends Serializable {
  * bounded by the number of buckets, which matters as the DAG scheduler copies the value of the
  * stage's accumulator into the task info of every task that ends.
  */
-private[spark] class RecordProcessTimeHistogramAccumulator
+private[spark] class LongMapAccumulator(combine: (Long, Long) => Long)
   extends AccumulatorV2[(Long, Long), Map[Long, Long]] {
   private val buckets = mutable.HashMap.empty[Long, Long]
 
   override def isZero: Boolean = this.synchronized(buckets.isEmpty)
 
-  override def copyAndReset(): RecordProcessTimeHistogramAccumulator =
-    new RecordProcessTimeHistogramAccumulator
+  override def copyAndReset(): LongMapAccumulator = new LongMapAccumulator(combine)
 
-  override def copy(): RecordProcessTimeHistogramAccumulator = {
-    val newAcc = new RecordProcessTimeHistogramAccumulator
+  override def copy(): LongMapAccumulator = {
+    val newAcc = new LongMapAccumulator(combine)
     newAcc.setValue(value)
     newAcc
   }
@@ -370,11 +378,11 @@ private[spark] class RecordProcessTimeHistogramAccumulator
   override def reset(): Unit = this.synchronized(buckets.clear())
 
   override def add(v: (Long, Long)): Unit = this.synchronized {
-    buckets(v._1) = buckets.getOrElse(v._1, 0L) + v._2
+    buckets(v._1) = buckets.get(v._1).fold(v._2)(combine(_, v._2))
   }
 
   override def merge(other: AccumulatorV2[(Long, Long), Map[Long, Long]]): Unit = other match {
-    case o: RecordProcessTimeHistogramAccumulator => o.value.foreach(add)
+    case o: LongMapAccumulator => o.value.foreach(add)
     case _ => throw new UnsupportedOperationException(
       s"Cannot merge ${this.getClass.getName} with ${other.getClass.getName}")
   }
@@ -418,6 +426,8 @@ private[spark] class TempShuffleReadMetrics extends ShuffleReadMetricsReporter {
     scala.collection.mutable.Map.empty[Long, Long].withDefaultValue(0L)
   private[this] val _remoteReqsDurationByExecutor: scala.collection.mutable.Map[String, Long] =
     scala.collection.mutable.Map.empty[String, Long].withDefaultValue(0L)
+  private[this] val _firstBlockReadTimeSource = mutable.Map.empty[Long, Long]
+  private[this] val _lastBlockReadTimeSource = mutable.Map.empty[Long, Long]
 
   override def incShuffleSourceBytes(sourceTaskId: Long, bytes: Long): Unit = {
     _shuffleSourceBytes(sourceTaskId) = _shuffleSourceBytes.getOrElse(sourceTaskId, 0L) + bytes
@@ -441,6 +451,12 @@ private[spark] class TempShuffleReadMetrics extends ShuffleReadMetricsReporter {
   override def incRemoteReqsDurationByExecutor(executorId: String, v: Long): Unit = {
     _remoteReqsDurationByExecutor(executorId) =
       _remoteReqsDurationByExecutor.getOrElse(executorId, 0L) + v
+  }
+  override def updateBlockReadTimeSource(sourceTaskId: Long, timeMs: Long): Unit = {
+    _firstBlockReadTimeSource(sourceTaskId) =
+      math.min(_firstBlockReadTimeSource.getOrElse(sourceTaskId, Long.MaxValue), timeMs)
+    _lastBlockReadTimeSource(sourceTaskId) =
+      math.max(_lastBlockReadTimeSource.getOrElse(sourceTaskId, Long.MinValue), timeMs)
   }
   override def incRemoteBlocksFetched(v: Long): Unit = _remoteBlocksFetched += v
   override def incLocalBlocksFetched(v: Long): Unit = _localBlocksFetched += v
@@ -487,4 +503,6 @@ private[spark] class TempShuffleReadMetrics extends ShuffleReadMetricsReporter {
     _recordProcessTimeHistogram.toMap
   }
   def remoteReqsDurationByExecutor: Map[String, Long] = _remoteReqsDurationByExecutor.toMap
+  def firstBlockReadTimeSource: Map[Long, Long] = _firstBlockReadTimeSource.toMap
+  def lastBlockReadTimeSource: Map[Long, Long] = _lastBlockReadTimeSource.toMap
 }

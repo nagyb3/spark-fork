@@ -101,6 +101,9 @@ class SQLShuffleReadMetricsReporter(
   override def incFetchWaitTimeSource(sourceTaskId: Long, v: Long): Unit = {
     tempMetrics.incFetchWaitTimeSource(sourceTaskId, v)
   }
+  override def updateBlockReadTimeSource(sourceTaskId: Long, timeMs: Long): Unit = {
+    tempMetrics.updateBlockReadTimeSource(sourceTaskId, timeMs)
+  }
   override def incRecordProcessTimeHistogram(bucket: Long, count: Long): Unit = {
     tempMetrics.incRecordProcessTimeHistogram(bucket, count)
   }

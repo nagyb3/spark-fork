@@ -850,6 +850,7 @@ final class ShuffleBlockFetcherIterator(
           // The task was waiting for this block, so attribute the wait to its source task.
           ShuffleReadMetricsReporter.sourceTaskId(blockId).foreach { sourceTaskId =>
             shuffleMetrics.incFetchWaitTimeSource(sourceTaskId, fetchWaitTime)
+            shuffleMetrics.updateBlockReadTimeSource(sourceTaskId, clock.getTimeMillis())
           }
           if (address != blockManager.blockManagerId) {
             if (hostLocalBlocks.contains(blockId -> mapIndex) ||

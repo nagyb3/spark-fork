@@ -438,6 +438,8 @@ class ShuffleBlockFetcherIteratorSuite extends SparkFunSuite {
 
     assert(shuffleMetrics.fetchWaitTimeSource === waitTimes)
     assert(shuffleMetrics.fetchWaitTime === 40L)
+    assert(shuffleMetrics.firstBlockReadTimeSource === Map(0L -> 10L, 1L -> 40L))
+    assert(shuffleMetrics.lastBlockReadTimeSource === Map(0L -> 10L, 1L -> 40L))
   }
 
   test("error during accessing host local dirs for executors") {

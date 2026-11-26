@@ -139,6 +139,8 @@ message TaskDataWrapper {
   int64 record_process_time_samples = 59;
   // p50, p90 and p99, empty if there are no samples.
   repeated int64 record_process_time_nanos_percentiles = 60;
+  map<int64, int64> first_block_read_time_source = 61;
+  map<int64, int64> last_block_read_time_source = 62;
 }
 
 message ExecutorMetrics {

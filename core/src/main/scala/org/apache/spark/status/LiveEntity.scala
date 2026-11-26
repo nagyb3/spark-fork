@@ -181,7 +181,9 @@ private class LiveTask(
         metrics.shuffleReadMetrics.recordsReadSource,
         metrics.shuffleReadMetrics.fetchWaitTimeSource,
         metrics.shuffleReadMetrics.recordProcessTimeHistogram,
-        metrics.shuffleReadMetrics.remoteReqsDurationByExecutor)
+        metrics.shuffleReadMetrics.remoteReqsDurationByExecutor,
+        metrics.shuffleReadMetrics.firstBlockReadTimeSource,
+        metrics.shuffleReadMetrics.lastBlockReadTimeSource)
 
       this.metrics = newMetrics
 
@@ -278,6 +280,8 @@ private class LiveTask(
       recordProcessTimeSamples,
       recordProcessTimeNanosPercentiles,
       taskMetrics.shuffleReadMetrics.remoteReqsDurationByExecutor,
+      taskMetrics.shuffleReadMetrics.firstBlockReadTimeSource,
+      taskMetrics.shuffleReadMetrics.lastBlockReadTimeSource,
       taskMetrics.shuffleWriteMetrics.bytesWritten,
       taskMetrics.shuffleWriteMetrics.writeTime,
       taskMetrics.shuffleWriteMetrics.recordsWritten,
@@ -813,7 +817,9 @@ private[spark] object LiveEntityHelpers {
       recordsReadSource: Map[Long, Long],
       fetchWaitTimeSource: Map[Long, Long],
       recordProcessTimeHistogram: Map[Long, Long],
-      remoteReqsDurationByExecutor: Map[String, Long]): v1.TaskMetrics = {
+      remoteReqsDurationByExecutor: Map[String, Long],
+      firstBlockReadTimeSource: Map[Long, Long] = Map.empty,
+      lastBlockReadTimeSource: Map[Long, Long] = Map.empty): v1.TaskMetrics = {
     new v1.TaskMetrics(
       executorDeserializeTime,
       executorDeserializeCpuTime,
@@ -857,7 +863,9 @@ private[spark] object LiveEntityHelpers {
         recordsReadSource,
         fetchWaitTimeSource,
         recordProcessTimeHistogram,
-        remoteReqsDurationByExecutor),
+        remoteReqsDurationByExecutor,
+        firstBlockReadTimeSource,
+        lastBlockReadTimeSource),
       new v1.ShuffleWriteMetrics(
         shuffleBytesWritten,
         shuffleWriteTime,
@@ -949,7 +957,9 @@ private[spark] object LiveEntityHelpers {
       recordsReadSource = m.shuffleReadMetrics.recordsReadSource,
       fetchWaitTimeSource = m.shuffleReadMetrics.fetchWaitTimeSource,
       recordProcessTimeHistogram = m.shuffleReadMetrics.recordProcessTimeHistogram,
-      remoteReqsDurationByExecutor = m.shuffleReadMetrics.remoteReqsDurationByExecutor)
+      remoteReqsDurationByExecutor = m.shuffleReadMetrics.remoteReqsDurationByExecutor,
+      firstBlockReadTimeSource = m.shuffleReadMetrics.firstBlockReadTimeSource,
+      lastBlockReadTimeSource = m.shuffleReadMetrics.lastBlockReadTimeSource)
   }
 
   private def addMetrics(m1: v1.TaskMetrics, m2: v1.TaskMetrics, mult: Int): v1.TaskMetrics = {

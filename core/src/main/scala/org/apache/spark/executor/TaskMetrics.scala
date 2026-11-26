@@ -280,7 +280,9 @@ class TaskMetrics private[spark] () extends Serializable {
       shuffleRead.RECORD_PROCESS_TIME_HISTOGRAM -> shuffleReadMetrics._recordProcessTimeHistogram,
       shuffleRead.RECORDS_PROCESS_TIME -> shuffleReadMetrics._recordsProcessTime,
       shuffleRead.REMOTE_REQS_DURATION_BY_EXECUTOR ->
-        shuffleReadMetrics._remoteReqsDurationByExecutor)
+        shuffleReadMetrics._remoteReqsDurationByExecutor,
+      shuffleRead.FIRST_BLOCK_READ_TIME_SOURCE -> shuffleReadMetrics._firstBlockReadTimeSource,
+      shuffleRead.LAST_BLOCK_READ_TIME_SOURCE -> shuffleReadMetrics._lastBlockReadTimeSource)
 
   @transient private[spark] lazy val internalAccums: Seq[AccumulatorV2[_, _]] =
     nameToAccums.values.toIndexedSeq
@@ -391,8 +393,10 @@ private[spark] object TaskMetrics extends Logging {
       } else if (name == shuffleRead.FETCH_WAIT_TIME_SOURCE) {
         tm.shuffleReadMetrics._fetchWaitTimeSource
           .setValue(value.asInstanceOf[java.util.List[(Long, Long)]])
-      } else if (name == shuffleRead.RECORD_PROCESS_TIME_HISTOGRAM) {
-        tm.shuffleReadMetrics._recordProcessTimeHistogram
+      } else if (name == shuffleRead.RECORD_PROCESS_TIME_HISTOGRAM ||
+          name == shuffleRead.FIRST_BLOCK_READ_TIME_SOURCE ||
+          name == shuffleRead.LAST_BLOCK_READ_TIME_SOURCE) {
+        tm.nameToAccums(name).asInstanceOf[LongMapAccumulator]
           .setValue(value.asInstanceOf[Map[Long, Long]])
       } else if (name == shuffleRead.REMOTE_REQS_DURATION_BY_EXECUTOR) {
         tm.shuffleReadMetrics._remoteReqsDurationByExecutor

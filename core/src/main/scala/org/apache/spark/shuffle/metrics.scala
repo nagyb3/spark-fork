@@ -41,6 +41,7 @@ private[spark] trait ShuffleReadMetricsReporter {
   private[spark] def incRecordsReadSource(sourceTaskId: Long, records: Long): Unit
   private[spark] def incFetchWaitTime(v: Long): Unit
   private[spark] def incFetchWaitTimeSource(sourceTaskId: Long, v: Long): Unit
+  private[spark] def updateBlockReadTimeSource(sourceTaskId: Long, timeMs: Long): Unit
   private[spark] def incRecordProcessTimeHistogram(bucket: Long, count: Long): Unit
   private[spark] def incRecordsProcessTime(v: Long): Unit
   private[spark] def incRecordsRead(v: Long): Unit

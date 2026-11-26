@@ -284,6 +284,8 @@ private[spark] class TaskDataWrapper(
     /** p50, p90 and p99, empty if there are no samples. */
     val recordProcessTimeNanosPercentiles: Seq[Long],
     val remoteReqsDurationByExecutor: Map[String, Long],
+    val firstBlockReadTimeSource: Map[Long, Long],
+    val lastBlockReadTimeSource: Map[Long, Long],
     @KVIndexParam(value = TaskIndexNames.SHUFFLE_WRITE_SIZE, parent = TaskIndexNames.STAGE)
     val shuffleBytesWritten: Long,
     @KVIndexParam(value = TaskIndexNames.SHUFFLE_WRITE_TIME, parent = TaskIndexNames.STAGE)
@@ -348,8 +350,9 @@ private[spark] class TaskDataWrapper(
           fetchWaitTimeSource = Map.empty[Long, Long],
           recordProcessTimeHistogram = Map.empty[Long, Long],
           remoteReqsDurationByExecutor = remoteReqsDurationByExecutor,
-          sourceMetrics0 = ShuffleReadMetrics.buildSourceMetrics(
-            shuffleSourceBytes, blocksFetchedSource, recordsReadSource, fetchWaitTimeSource),
+          sourceMetrics0 = ShuffleReadMetrics.buildSourceMetrics(shuffleSourceBytes,
+            blocksFetchedSource, recordsReadSource, fetchWaitTimeSource,
+            firstBlockReadTimeSource, lastBlockReadTimeSource),
           recordProcessTimeSummary0 =
             (recordProcessTimeSamples, recordProcessTimeNanosPercentiles)
         ),

@@ -205,6 +205,10 @@ class TaskMetricsSuite extends SparkFunSuite {
     sr1.incRemoteReqsDurationByExecutor("exec-1", 5L)
     sr2.incRemoteReqsDurationByExecutor("exec-1", 7L)
     sr3.incRemoteReqsDurationByExecutor("exec-2", 11L)
+    sr1.updateBlockReadTimeSource(1L, 100L)
+    sr1.updateBlockReadTimeSource(1L, 300L)
+    sr2.updateBlockReadTimeSource(1L, 200L)
+    sr3.updateBlockReadTimeSource(2L, 50L)
     tm.mergeShuffleReadMetrics()
     assert(tm.shuffleReadMetrics.remoteBlocksFetched === 0L)
     assert(tm.shuffleReadMetrics.recordsRead === 20L)
@@ -217,6 +221,8 @@ class TaskMetricsSuite extends SparkFunSuite {
     assert(tm.shuffleReadMetrics.recordsProcessTime === 6L)
     assert(tm.shuffleReadMetrics.remoteReqsDurationByExecutor ===
       Map("exec-1" -> 12L, "exec-2" -> 11L))
+    assert(tm.shuffleReadMetrics.firstBlockReadTimeSource === Map(1L -> 100L, 2L -> 50L))
+    assert(tm.shuffleReadMetrics.lastBlockReadTimeSource === Map(1L -> 300L, 2L -> 50L))
 
     // SPARK-5701: calling merge without any shuffle deps does nothing
     val tm2 = new TaskMetrics
