@@ -282,7 +282,10 @@ class AppStatusStoreSuite extends SparkFunSuite {
       i, i, i, i, i, i, i, i, i, i,
       i, i, i, i, i, i, i, i, i, i,
       i, i, i, i, i, i, i, i, i, i,
-      i, Map.empty[Long, Long], Map.empty[Long, Long], i, i, i, stageId, attemptId
+      i, i, Map.empty[Long, Long], Map.empty[Long, Long], Map.empty[Long, Long],
+      Map.empty[Long, Long], 0L, Nil, Map.empty[String, Long], Map.empty[Long, Long],
+      Map.empty[Long, Long], i, i, i,
+      stageId, attemptId
     )
   }
 
